@@ -1,9 +1,10 @@
 terraform {
   required_version = ">= 1.10"
 
-  # Same bucket as the cluster stack, different key; see infra/aws/cluster/versions.tf.
+  # Same bucket as workshop-infra-k8s, different key (see bootstrap/README.md in that repository). The bucket name
+  # is supplied with terraform init -backend-config="bucket=<bucket name>" (TF_STATE_BUCKET in the pipeline).
   backend "s3" {
-    key          = "aws/database.tfstate"
+    key          = "infra-db/terraform.tfstate"
     region       = "us-east-1"
     encrypt      = true
     use_lockfile = true

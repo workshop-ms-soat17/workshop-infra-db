@@ -11,13 +11,14 @@ provider "aws" {
   }
 }
 
-# Network and cluster facts come from the cluster stack state instead of being copied by hand, which also fixes
-# the order: this stack cannot be planned before the cluster stack has been applied.
+# Network and cluster facts come from the workshop-infra-k8s state instead of being copied by hand, which also fixes
+# the order: this stack cannot be planned before workshop-infra-k8s has been applied (the pipeline checks it first
+# to print a clear message). The key is the contract with that repository.
 data "terraform_remote_state" "cluster" {
   backend = "s3"
   config = {
     bucket = var.state_bucket
-    key    = "aws/cluster.tfstate"
+    key    = "infra-k8s/terraform.tfstate"
     region = var.region
   }
 }
@@ -71,7 +72,7 @@ resource "random_password" "app" {
 
 # The application connects as the RDS master user. Creating a separate least-privilege user would require a
 # MySQL connection from Terraform into the private subnets, which this disposable lab does not have; accepted
-# and recorded in the security review (CP8).
+# and recorded in the security review (phase 2, CP8).
 resource "aws_db_instance" "this" {
   identifier     = "workshop-mysql"
   engine         = "mysql"
