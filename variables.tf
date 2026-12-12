@@ -1,11 +1,11 @@
 variable "region" {
-  description = "AWS region allowed by the Learner Lab (confirmed in CP8)."
+  description = "AWS region allowed by the Learner Lab (RFC-003 in the application repository)."
   type        = string
   default     = "us-east-1"
 }
 
 variable "state_bucket" {
-  description = "State bucket (see infra/aws/bootstrap/README.md), used to read the cluster stack outputs."
+  description = "State bucket (TF_STATE_BUCKET), used to read the workshop-infra-k8s outputs."
   type        = string
 }
 
@@ -34,9 +34,9 @@ variable "allocated_storage" {
 }
 
 variable "database_name" {
-  description = "Schema created by RDS and migrated by Flyway."
+  description = "Schema created by RDS and migrated by Flyway; the suffix names the single environment (ADR-010)."
   type        = string
-  default     = "workshop"
+  default     = "workshop_hml"
 }
 
 variable "database_username" {
