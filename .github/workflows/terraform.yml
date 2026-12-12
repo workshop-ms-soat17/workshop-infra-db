@@ -36,6 +36,9 @@ env:
   AWS_REGION: ${{ vars.AWS_REGION }}
   AWS_DEFAULT_REGION: ${{ vars.AWS_REGION }}
   TF_STATE_BUCKET: ${{ vars.TF_STATE_BUCKET }}
+  # Terraform reads TF_VAR_<name> as the value of variable <name>: the remote_state of workshop-infra-k8s needs the
+  # bucket too, in every job that runs plan, apply or destroy.
+  TF_VAR_state_bucket: ${{ vars.TF_STATE_BUCKET }}
 
 defaults:
   run:
