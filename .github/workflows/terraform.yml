@@ -273,7 +273,7 @@ jobs:
             echo "### Terraform apply (${GITHUB_REF_NAME})"
             echo "RDS \`$(terraform output -raw db_instance_identifier)\`; ConfigMap and Secret \`workshop-db\`"
             echo "published in namespace \`$(terraform output -raw namespace)\`."
-            echo "Next: deploy the application (cd-aws.yml in workshop-management-system)."
+            echo "Next: deploy the application (cd-aws.yml), then apply workshop-auth-lambda."
           } >> "$GITHUB_STEP_SUMMARY"
 
   destroy:
@@ -344,6 +344,20 @@ jobs:
               echo "::error::The workshop-infra-k8s cluster is gone: see Recovery in the README before retrying"
               exit 1
             }
+
+      # The authentication Lambda adds an ingress rule to the RDS security group and runs in the VPC: destroying the
+      # database first would leave that rule and the Lambda state pointing at nothing (customer-cpf-authentication,
+      # D7). An absent state (Lambda never applied) is fine. The state goes straight into jq and is never printed.
+      - name: Check that the authentication Lambda is gone
+        run: |
+          lambda_key="auth-lambda/terraform.tfstate"
+          if aws s3api head-object --bucket "$TF_STATE_BUCKET" --key "$lambda_key" > /dev/null 2>&1; then
+            aws s3 cp "s3://${TF_STATE_BUCKET}/${lambda_key}" - --only-show-errors \
+              | jq -e '[.resources[]? | select(.mode == "managed")] | length == 0' > /dev/null || {
+                echo "::error::workshop-auth-lambda still has resources: run its destroy first"
+                exit 1
+              }
+          fi
 
       # Destroying the namespace deletes the application and its Service; the Service finalizer holds the namespace
       # until AWS has removed the load balancer, so "application -> database" happens in this single run (D9).

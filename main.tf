@@ -141,5 +141,27 @@ resource "kubernetes_secret_v1" "workshop_db" {
   data = {
     DB_USERNAME = var.database_username
     DB_PASSWORD = random_password.app.result
+    # The application creates the read-only user with this password (Flyway callback, see below).
+    APP_CUSTOMER_AUTH_DB_READER_PASSWORD = random_password.customer_auth_reader.result
   }
+}
+
+### Read-only user of the CPF authentication Lambda (customer-cpf-authentication, D3) ###
+
+# Terraform cannot create MySQL users here: the runner has no route into the private subnets. The application, which
+# connects as the master user from inside the cluster, creates customer_auth_reader after its migrations with
+# SELECT on customer_auth_view only. This stack only generates the password and hands it to both ends, so they can
+# never disagree: the application (Secret above) and the Lambda (SSM parameter below).
+resource "random_password" "customer_auth_reader" {
+  length  = 24
+  special = false
+}
+
+# SecureString is encrypted with the account's default aws/ssm KMS key. The Lambda reads it at cold start, so the
+# password never becomes a Lambda environment variable, which anyone with console access can read.
+resource "aws_ssm_parameter" "customer_auth_reader_password" {
+  name        = "/workshop/hml/customer-auth/db-reader-password"
+  description = "Password of the customer_auth_reader MySQL user (read-only on customer_auth_view)."
+  type        = "SecureString"
+  value       = random_password.customer_auth_reader.result
 }
