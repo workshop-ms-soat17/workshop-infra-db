@@ -359,8 +359,8 @@ jobs:
               }
           fi
 
-      # Destroying the namespace deletes the application and its Service; the Service finalizer holds the namespace
-      # until AWS has removed the load balancer, so "application -> database" happens in this single run (D9).
+      # Destroying the namespace deletes the application too, so "application -> database" happens in this single run
+      # (D9). The application creates no AWS resource: its load balancer belongs to workshop-infra-k8s.
       - name: Destroy
         run: terraform destroy -auto-approve -no-color -lock-timeout=5m
 
@@ -368,6 +368,6 @@ jobs:
         run: |
           {
             echo "### Terraform destroy (${GITHUB_REF_NAME})"
-            echo "RDS, namespace workshop (application and load balancer included) removed."
+            echo "RDS and namespace workshop (application included) removed."
             echo "Next: destroy workshop-infra-k8s."
           } >> "$GITHUB_STEP_SUMMARY"
