@@ -94,7 +94,8 @@ O merge de um PR na `main` faz o mesmo automaticamente. Promova para a `main` s�
 1. Destrua antes o `workshop-auth-lambda`: este `destroy` **recusa** enquanto a Lambda tiver recursos (ela tem uma
    regra de entrada no security group do RDS).
 2. **Actions → Terraform → Run workflow**, `action` = `destroy`, `confirm` = `hml`.
-3. O `destroy` apaga o namespace `workshop` e, com ele, a aplicação e o load balancer dela. Depois apaga o RDS.
+3. O `destroy` apaga o namespace `workshop` e, com ele, a aplicação. Depois apaga o RDS. O load balancer
+   é do `workshop-infra-k8s` e sai com ele.
 4. Em seguida, destrua o `workshop-infra-k8s`, que recusa o destroy enquanto este repositório tiver recursos.
 
 ## Recuperação
