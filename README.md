@@ -25,19 +25,35 @@ ele é criado e evoluído pelas migrations Flyway da aplicação no primeiro sta
 
 ## O que é criado
 
-```
- workshop-infra-k8s (state)  ──▶  VPC, subnets privadas, security group dos nodes, endpoint do cluster
-                                         │
- workshop-infra-db ──────────────────────┤
-   ├── security group workshop-rds: porta 3306 aceita só o security group dos nodes do EKS
-   ├── RDS workshop-mysql, banco workshop_hml, sem IP público
-   ├── parâmetro SSM /workshop/hml/customer-auth/db-reader-password (SecureString, lido pela Lambda)
-   └── no cluster: namespace workshop
-         ├── ConfigMap workshop-db  (DB_URL)
-         └── Secret    workshop-db  (DB_USERNAME, DB_PASSWORD, APP_CUSTOMER_AUTH_DB_READER_PASSWORD;
-                                     senhas geradas pelo Terraform)
+```mermaid
+flowchart LR
+    state[("State do workshop-infra-k8s<br/>VPC, subnets e cluster")]
+    subgraph repo["Criado por este repositório"]
+        subgraph priv["Subnets privadas"]
+            rds[("RDS workshop-mysql<br/>banco workshop_hml<br/>porta 3306, sem IP público")]
+        end
+        subgraph ns["Cluster EKS: namespace workshop"]
+            cm["ConfigMap workshop-db<br/>DB_URL"]
+            sec["Secret workshop-db<br/>usuário e senhas"]
+        end
+        ssm["Parâmetro SSM<br/>senha do leitor"]
+    end
+    app["Aplicação<br/>(workshop-management-system)"]
+    lambda["Lambda de CPF<br/>(workshop-auth-lambda)"]
+
+    state -.->|"terraform_remote_state"| repo
+    cm --> app
+    sec --> app
+    ssm --> lambda
+    app -->|"leitura e escrita, TLS"| rds
+    lambda -->|"só customer_auth_view, TLS"| rds
 ```
 
+- **Security group `workshop-rds`:** este repositório libera a porta 3306 só para os nodes do EKS. A regra que libera a
+  Lambda é criada pelo `workshop-auth-lambda`.
+- **Parâmetro SSM:** `/workshop/hml/customer-auth/db-reader-password`, do tipo `SecureString`.
+- **Secret `workshop-db`:** `DB_USERNAME`, `DB_PASSWORD` e `APP_CUSTOMER_AUTH_DB_READER_PASSWORD`. O Terraform gera as
+  senhas.
 - Os dados de rede e do cluster vêm do state do `workshop-infra-k8s` (`terraform_remote_state`), nunca de cópia
   manual. Por isso este repositório só pode ser aplicado **depois** do `workshop-infra-k8s`.
 - O ConfigMap e o Secret `workshop-db` são o **contrato com a aplicação**: o overlay `k8s/overlays/aws` da aplicação
@@ -51,6 +67,22 @@ ele é criado e evoluído pelas migrations Flyway da aplicação no primeiro sta
 - O banco se chama `workshop_hml` porque o projeto tem um ambiente único, o `hml` (RFC-003 e ADR-010).
 - Ambiente descartável: sem backup automático, sem snapshot final e sem proteção contra exclusão, para o `destroy`
   remover tudo o que consome crédito.
+
+## Modelo de dados
+
+As tabelas são da aplicação. Os diagramas ER, os relacionamentos e os índices estão em
+[Modelo de dados](https://github.com/workshop-ms-soat17/workshop-management-system/blob/dev/docs/architecture/data-model.md).
+
+## APIs e endereço do ambiente
+
+Este repositório não expõe API: o banco só aceita conexões de dentro da VPC. As APIs que o usam:
+
+- **Postman:** [collection completa](https://github.com/workshop-ms-soat17/workshop-management-system/blob/dev/docs/api/postman/workshop-management-system.postman_collection.json) e
+  [roteiro de teste](https://github.com/workshop-ms-soat17/workshop-management-system/blob/dev/docs/api/manual-testing.md).
+- **Swagger UI:** `/swagger-ui.html`, com a aplicação rodando localmente
+  ([como subir](https://github.com/workshop-ms-soat17/workshop-management-system#início-rápido)). O API Gateway não publica o Swagger.
+- **Endereço do deploy:** muda a cada criação do ambiente, porque o laboratório é destruído ao fim de cada sessão. O
+  valor atual é o output `http_api_endpoint` do `workshop-infra-k8s`.
 
 ## Ordem de provisionamento
 
@@ -118,5 +150,6 @@ cluster, o Terraform deste repositório nem consegue configurar os providers. Ap
 A documentação transversal fica no repositório da aplicação (ADR-010, opção D2):
 
 - [ADR-001: escolha do banco de dados](https://github.com/workshop-ms-soat17/workshop-management-system/blob/dev/docs/adr/ADR-001-escolha-do-banco-de-dados.md)
+- [RFC-006: banco gerenciado e modelo relacional (em revisão)](https://github.com/workshop-ms-soat17/workshop-management-system/blob/dev/docs/rfc/RFC-006-banco-de-dados-e-modelo-relacional.md)
 - [ADR-010: repositórios e CI/CD da fase 3](https://github.com/workshop-ms-soat17/workshop-management-system/blob/dev/docs/adr/ADR-010-repositorios-e-ci-cd-da-fase-3.md)
 - [Feature `terraform-pipeline-delivery`](https://github.com/workshop-ms-soat17/workshop-management-system/tree/dev/docs/features/platform/terraform-pipeline-delivery)
